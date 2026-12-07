@@ -1,18 +1,18 @@
 services:
   electricity-api:
     build: .
-    container_name: danish-electricity-api
     restart: unless-stopped
-    ports:
-      - "8080:8080"
+    expose:
+      - "8080"
     environment:
-      PRICE_AREA: DK2
-      POLL_SECONDS: 900
-      SUPPLIER_NAME: Andel Energi
-      INVOICE_TOTAL_DKK: "463.21"
-      INVOICE_KWH: "151"
-      INVOICE_PERIOD: "2026-10"
+      PRICE_AREA: ${PRICE_AREA:-DK2}
+      POLL_SECONDS: ${POLL_SECONDS:-900}
+      SUPPLIER_NAME: ${SUPPLIER_NAME:-Andel Energi}
+      INVOICE_TOTAL_DKK: ${INVOICE_TOTAL_DKK:-463.21}
+      INVOICE_KWH: ${INVOICE_KWH:-151}
+      INVOICE_PERIOD: ${INVOICE_PERIOD:-2026-10}
       DATA_DIR: /data
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
     volumes:
       - electricity_data:/data
 

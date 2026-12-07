@@ -44,3 +44,28 @@ This is an average cost allocation, not the live marginal price. It includes fix
 - Day-ahead prices may not yet be published for tomorrow; in that case the tomorrow endpoint can return an empty list.
 - The API currently provides spot prices separately from the invoice-based all-in average. It does not claim that the invoice average is the exact marginal price for each quarter-hour.
 - Persistent SQLite data is stored in `/data`.
+
+
+## Coolify environment variables
+
+The Compose file now uses variable interpolation. Add/edit these in the Coolify
+resource's **Environment Variables** section; do not edit the Compose file for
+normal configuration changes.
+
+| Variable | Example | Meaning |
+|---|---|---|
+| `PRICE_AREA` | `DK2` | `DK1` or `DK2` |
+| `POLL_SECONDS` | `900` | Refresh interval in seconds |
+| `SUPPLIER_NAME` | `Andel Energi` | Supplier label |
+| `INVOICE_TOTAL_DKK` | `463.21` | Total from latest invoice |
+| `INVOICE_KWH` | `151` | Household kWh on that invoice |
+| `INVOICE_PERIOD` | `2026-10` | Invoice period label |
+| `LOG_LEVEL` | `INFO` | Application logging level |
+
+All variables have defaults, so the service can still start if you leave a
+variable unset. After changing environment variables in Coolify, redeploy the
+resource so the container receives the new values.
+
+The Compose file uses `expose: 8080`, not a host port mapping. In Coolify,
+configure the domain/ proxy target to container port `8080`. The named volume
+`electricity_data` keeps the SQLite database persistent across redeployments.
