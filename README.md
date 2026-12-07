@@ -46,6 +46,10 @@ This is an average cost allocation, not the live marginal price. It includes fix
 - Persistent SQLite data is stored in `/data`.
 
 
+## Configuring the port in Coolify
+
+Set the environment variable `PORT` in the Coolify resource (for example `PORT=8081`) and redeploy. The container listener, exposed container port, and health check all use this value. Keep the Coolify domain/service target port in sync with `PORT` (for example, target port `8081`). This is the **container port**; it does not bind a host port, so it avoids conflicts with ports already used on the server.
+
 ## Coolify environment variables
 
 The Compose file now uses variable interpolation. Add/edit these in the Coolify
