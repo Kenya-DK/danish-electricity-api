@@ -25,6 +25,12 @@ INVOICE_TOTAL = float(os.getenv("INVOICE_TOTAL_DKK", "463.21"))
 INVOICE_KWH = float(os.getenv("INVOICE_KWH", "151"))
 INVOICE_PERIOD = os.getenv("INVOICE_PERIOD", "2026-10")
 SUPPLIER = os.getenv("SUPPLIER_NAME", "Andel Energi")
+SUPPLIER_MARKUP = float(os.getenv("SUPPLIER_MARKUP_DKK", "0.1173"))
+VAT_RATE = float(os.getenv("VAT_RATE", "0.25"))
+ELAFGIFT = float(os.getenv("ELAFGIFT_DKK", "0.008"))
+TARIFF_LOW = float(os.getenv("NET_TARIFF_LOW_DKK", "0.29"))
+TARIFF_HIGH = float(os.getenv("NET_TARIFF_HIGH_DKK", "0.55"))
+TARIFF_PEAK = float(os.getenv("NET_TARIFF_PEAK_DKK", "1.35"))
 
 
 def db():
@@ -168,6 +174,35 @@ def average_price():
     return INVOICE_TOTAL / INVOICE_KWH
 
 
+def net_tariff(when: datetime) -> float:
+    # ponytail: Radius Elnet schedule, same all days. Add per-weekday table if supplier/net changes.
+    hour = when.astimezone(TZ).hour
+    if hour < 6:
+        return TARIFF_LOW
+    if 17 <= hour < 21:
+        return TARIFF_PEAK
+    return TARIFF_HIGH
+
+
+def all_in_price(spot_dkk_kwh: float, when: datetime) -> dict:
+    vat = 1 + VAT_RATE
+    tariff = net_tariff(when)
+    energy = (spot_dkk_kwh + SUPPLIER_MARKUP) * vat
+    grid = (tariff + ELAFGIFT) * vat
+    return {
+        "price_dkk_kwh": round(energy + grid, 6),
+        "spot_dkk_kwh": round(spot_dkk_kwh, 6),
+        "supplier_markup_dkk_kwh": SUPPLIER_MARKUP,
+        "net_tariff_dkk_kwh": tariff,
+        "elafgift_dkk_kwh": ELAFGIFT,
+        "vat_rate": VAT_RATE,
+        "breakdown_dkk_kwh": {
+            "energy_incl_vat": round(energy, 6),
+            "grid_incl_vat": round(grid, 6),
+        },
+    }
+
+
 @app.get("/")
 def root():
     return {
@@ -221,8 +256,7 @@ def prices_range(
             "prices": get_prices(start.isoformat(), (end + timedelta(days=1)).isoformat(), area)}
 
 
-@app.get("/api/prices/current")
-def current_price(area: str = Query(default=AREA, pattern="^(DK1|DK2)$")):
+def current_price_row(area: str):
     now = datetime.now(TZ)
     rows = get_prices(now.date().isoformat(),
                       (now.date() + timedelta(days=1)).isoformat(), area)
@@ -230,17 +264,37 @@ def current_price(area: str = Query(default=AREA, pattern="^(DK1|DK2)$")):
         raise HTTPException(503, "No prices available yet")
     # Energinet timestamps are local Danish delivery intervals.
     current = None
+    stamp = None
     for row in rows:
-        stamp = datetime.fromisoformat(row["time_dk"])
-        if stamp.tzinfo is None:
-            stamp = stamp.replace(tzinfo=TZ)
-        if stamp <= now:
+        row_stamp = datetime.fromisoformat(row["time_dk"])
+        if row_stamp.tzinfo is None:
+            row_stamp = row_stamp.replace(tzinfo=TZ)
+        if row_stamp <= now:
             current = row
+            stamp = row_stamp
         else:
             break
     if current is None:
         current = rows[0]
-    return current
+        stamp = datetime.fromisoformat(rows[0]["time_dk"]).replace(tzinfo=TZ)
+    return current, stamp
+
+
+@app.get("/api/prices/current")
+def current_price(area: str = Query(default=AREA, pattern="^(DK1|DK2)$")):
+    row, stamp = current_price_row(area)
+    return {**row, "all_in": all_in_price(row["price_dkk_kwh"], stamp)}
+
+
+@app.get("/api/prices/current/all-in")
+def current_all_in_price(area: str = Query(default=AREA, pattern="^(DK1|DK2)$")):
+    row, stamp = current_price_row(area)
+    return {
+        "area": area,
+        "time_dk": row["time_dk"],
+        "unit": "DKK/kWh",
+        **all_in_price(row["price_dkk_kwh"], stamp),
+    }
 
 
 @app.get("/api/prices/summary")
@@ -294,4 +348,12 @@ def config():
         "invoice_consumption_kwh": INVOICE_KWH,
         "average_all_in_price_dkk_kwh": round(average_price(), 6),
         "poll_seconds": POLL_SECONDS,
+        "supplier_markup_dkk_kwh": SUPPLIER_MARKUP,
+        "vat_rate": VAT_RATE,
+        "elafgift_dkk_kwh": ELAFGIFT,
+        "net_tariffs_dkk_kwh": {
+            "low": TARIFF_LOW,
+            "high": TARIFF_HIGH,
+            "peak": TARIFF_PEAK,
+        },
     }

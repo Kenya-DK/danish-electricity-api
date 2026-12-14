@@ -1,0 +1,38 @@
+# Dashboard -> Edit -> Raw configuration editor, or Add card -> Manual.
+type: vertical-stack
+cards:
+  - type: entities
+    title: PC Energy Monitor
+    entities:
+      - entity: sensor.pc_desk_power
+        name: Live power
+      - entity: sensor.pc_desk_energy
+        name: Total energy
+      - entity: sensor.pc_desk_daily
+        name: Today
+      - entity: sensor.pc_desk_weekly
+        name: This week
+      - entity: sensor.pc_desk_monthly
+        name: This month
+      - entity: sensor.pc_desk_cost_today
+        name: Today's cost
+      - entity: sensor.pc_desk_cost_month
+        name: This month's cost
+      - entity: sensor.spot_price_current
+        name: Spot price now
+      - entity: input_number.electricity_price
+        name: Price setting
+  - type: statistics-graph
+    title: Daily energy
+    chart_type: bar
+    period: day
+    days_to_show: 7
+    stat_types:
+      - change
+    entities:
+      - sensor.pc_desk_energy
+  - type: history-graph
+    title: Power (24 h)
+    hours_to_show: 24
+    entities:
+      - entity: sensor.pc_desk_power

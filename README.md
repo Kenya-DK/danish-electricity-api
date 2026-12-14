@@ -18,6 +18,7 @@ No API key or cloud account is required by this service. It fetches public data 
 - `GET /health`
 - `GET /api/config`
 - `GET /api/prices/current?area=DK2`
+- `GET /api/prices/current/all-in?area=DK2`
 - `GET /api/prices/today?area=DK2`
 - `GET /api/prices/tomorrow?area=DK2`
 - `GET /api/prices/summary?area=DK2`
@@ -37,12 +38,29 @@ The initial environment values are based on the supplied October 2026 Andel Ener
 
 This is an average cost allocation, not the live marginal price. It includes fixed subscriptions allocated across the household's kWh. Update `INVOICE_TOTAL_DKK`, `INVOICE_KWH`, and `INVOICE_PERIOD` when entering a new bill, then redeploy.
 
+## All-in marginal price
+
+`GET /api/prices/current/all-in` (also nested as `all_in` in `/api/prices/current`) returns the live marginal price:
+
+```
+(spot + supplier markup) * (1 + VAT) + (net tariff + elafgift) * (1 + VAT)
+```
+
+Defaults match Andel Energi FlexEnergi / Radius Elnet east of the Great Belt, verified against the downloadable `timepris` CSV:
+
+- Supplier markup: 0.1173 DKK/kWh
+- VAT: 25%
+- Elafgift 2026-2027: 0.008 DKK/kWh
+- Radius net tariff: 0.29 (00-06), 0.55 (06-17, 21-24), 1.35 (17-21), same every day
+
+Override with `SUPPLIER_MARKUP_DKK`, `VAT_RATE`, `ELAFGIFT_DKK`, `NET_TARIFF_LOW_DKK`, `NET_TARIFF_HIGH_DKK`, `NET_TARIFF_PEAK_DKK`. Net tariff hours are hardcoded for the current Radius schedule.
+
 ## Notes
 
 - Energinet's `DayAheadPrices` dataset is used; prices are returned in DKK/kWh after converting from DKK/MWh.
 - Prices are refreshed every 15 minutes by default.
 - Day-ahead prices may not yet be published for tomorrow; in that case the tomorrow endpoint can return an empty list.
-- The API currently provides spot prices separately from the invoice-based all-in average. It does not claim that the invoice average is the exact marginal price for each quarter-hour.
+- The invoice average is not the marginal price. Use `/api/prices/current/all-in` for the live marginal price; it excludes fixed subscriptions.
 - Persistent SQLite data is stored in `/data`.
 
 
@@ -61,6 +79,12 @@ normal configuration changes.
 | `PRICE_AREA` | `DK2` | `DK1` or `DK2` |
 | `POLL_SECONDS` | `900` | Refresh interval in seconds |
 | `SUPPLIER_NAME` | `Andel Energi` | Supplier label |
+| `SUPPLIER_MARKUP_DKK` | `0.1173` | Supplier markup, DKK/kWh excl. VAT |
+| `VAT_RATE` | `0.25` | VAT rate |
+| `ELAFGIFT_DKK` | `0.008` | Electricity tax, DKK/kWh excl. VAT |
+| `NET_TARIFF_LOW_DKK` | `0.29` | Net tariff 00-06 |
+| `NET_TARIFF_HIGH_DKK` | `0.55` | Net tariff 06-17 and 21-24 |
+| `NET_TARIFF_PEAK_DKK` | `1.35` | Net tariff 17-21 |
 | `INVOICE_TOTAL_DKK` | `463.21` | Total from latest invoice |
 | `INVOICE_KWH` | `151` | Household kWh on that invoice |
 | `INVOICE_PERIOD` | `2026-10` | Invoice period label |
